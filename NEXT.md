@@ -2,6 +2,15 @@
 
 새 세션은 이 문서만 보고 이어간다. 설계 방향·규칙은 [CLAUDE.md](CLAUDE.md), 실행법·시나리오 상세는 [README.md](README.md).
 
+## 배경 — Fireblocks 웹훅이 처음이라면 (이것만 알면 된다)
+
+- **웹훅 = 벤더가 우리에게 push.** Fireblocks 는 트랜잭션 상태가 바뀔 때마다 우리가 등록한 공개 HTTPS URL 로 알림(JSON)을 POST 한다. 우리가 폴링하지 않는다. **v2** 로 쓴다(v1 은 지원 종료).
+- **2xx 응답이 수신 확인이다.** 우리가 2xx 를 못 주면 벤더가 **지수 백오프로 총 10회(~8시간) 재시도**한다. 그래서 수신은 가볍게(3단계) 하고 무거운 일은 뒤로 뺀다.
+- **오류율이 높으면 벤더가 웹훅을 꺼버린다**(circuit breaker) — 즉시 200 이 중요한 이유.
+- **위조 방어는 서명 검증** — `Fireblocks-Webhook-Signature` 헤더(detached JWS, RS512)를 벤더의 공개키(JWKS 엔드포인트, 자동 로테이션)로 검증한다. 공개 URL 이라 아무나 POST 할 수 있기 때문.
+- **같은 알림이 두 번 올 수 있다**(재시도·재전송) — 알림 id(PK)로 걸러내고 중복이어도 200 을 준다.
+- 더 깊은 배경(폭주·유실 복구·대사)은 waas-wiki `blockchain-manager/docs/BC/설계/99-detection-detail.md`.
+
 ## 현재 상태 (2026-08-03)
 
 - 스캐폴딩 완료 — Kotlin 2.4.0 · Ktor 3.5.1 · `./gradlew build` 통과.
@@ -18,6 +27,8 @@
 - [ ] **Fireblocks sandbox(또는 testnet) 워크스페이스 접근** — 웹훅 v2 를 등록할 수 있어야 한다. 없으면 여기서 멈춤 — 발급이 선행.
 - [ ] **JWKS URL 확인** — 공식 문서 developers.fireblocks.com/reference/validating-webhooks 에서 환경별(sandbox/production) JWKS 엔드포인트 값을 확인해 `.env` 의 `FIREBLOCKS_JWKS_URL` 에 넣는다. 문서에 없으면 CSM 에 문의.
 - [ ] `cloudflared` 설치 (`brew install cloudflared`).
+
+**env 는 이게 전부다** — 이 서버는 수신 전용이라 Fireblocks 를 호출하지 않으므로 **API key 가 필요 없다**. 서명 검증도 공개키(JWKS)로만 한다. 채울 값은 사실상 `FIREBLOCKS_JWKS_URL` 하나(비밀값 아님 — 공개키 조회 주소).
 
 ### 1. 공개 URL + 웹훅 등록
 
@@ -39,11 +50,14 @@
 - [ ] 확인되면 `Main.kt` 의 `extractFields` 를 **확정 키로 고정**하고, 방어적 fallback 제거.
 - [ ] **설계 가정과 다른 게 나오면 → waas-wiki 정정 목록에 기록** (아래 "결과 기록" 절).
 
-### 4. 중복·재시도·회수 (README 시나리오 2~4)
+### 4. 중복·재시도 (README 시나리오 2~3)
 
-- [ ] **중복**: 벤더가 같은 알림을 재전달하는 상황(응답 지연 등) 또는 resend 로 중복 유발 → `DUPLICATE` + 200 확인.
+- [ ] **중복**: 벤더가 같은 알림을 재전달하는 상황(응답 지연 등) → `DUPLICATE` + 200 확인.
 - [ ] **벤더 재시도 간격 실측**: `FAIL_INGEST=true` 로 재기동 → 이벤트 발생 → 500 응답이 반복될 때 **재시도 도착 시각을 로그로 기록** — 공식 문서의 10·30·120·300·900·…초와 맞는지. 이후 `false` 로 재기동 → 다음 재시도에 정상 적재되는지.
-- [ ] **resend_failed**: 수신기 끈 채 이벤트 발생 → 재기동 → `POST /v1/webhooks/{webhookId}/notifications/resend_failed` 호출(API key 필요) → 실패분 재수신 확인. 제약: 원 이벤트 30일 내 · 같은 이벤트 5분 1회.
+
+### 보류 — 지금 하지 않는다
+
+- **resend_failed 회수 테스트** (README 시나리오 4) — 벤더 API 호출이라 **API user 자격(API key + RSA 개인키)이 필요**해서 보류. 나중에 할 때: 수신기 끈 채 이벤트 발생 → 재기동 → `POST /v1/webhooks/{webhookId}/notifications/resend_failed` → 실패분 재수신 확인 (원 이벤트 30일 내 · 같은 이벤트 5분 1회).
 
 ### 5. 결과 기록 (매 항목 공통)
 
