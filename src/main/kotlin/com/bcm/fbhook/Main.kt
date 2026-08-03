@@ -59,6 +59,9 @@ fun main() {
                     else -> {} // Valid 또는 Skipped(로컬 모의)
                 }
 
+                // 중복(재전달) 테스트용 — 같은 본문+이 헤더를 curl 로 재전송하면 벤더 재전달이 재연된다 (PoC 한정 로그)
+                if (sig != null) log.info("서명 헤더 — {}", sig)
+
                 // 장애 모의 — 인박스 적재 실패 시 500 → 벤더가 재시도한다 (관찰용)
                 if (failIngest) {
                     log.warn("FAIL_INGEST=true — 500 반환 (벤더 재시도 관찰)")
