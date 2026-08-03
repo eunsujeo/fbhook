@@ -56,7 +56,7 @@
 
 ### 4. 중복·재시도 (README 시나리오 2~3)
 
-- [ ] **중복**: 벤더가 같은 알림을 재전달하는 상황(응답 지연 등) → `DUPLICATE` + 200 확인.
+- [x] **중복** (2026-08-03): 수신 시 로그로 남긴 원문 바이트+원 서명을 재전송해 벤더 재전달을 재연 — `DUPLICATE` 로그 + **200** + 인박스 행 수 불변·기처리 행 재처리 없음. 설계 가정(중복이어도 200) 그대로. ※ DB(JSON 컬럼)에서 꺼낸 본문은 정규화 때문에 서명이 깨져 재연 재료가 못 된다 — 원문은 수신 시점에 확보해야 함.
 - [ ] **벤더 재시도 간격 실측**: `kubectl set env deployment/bank-webhook -n poc FAIL_INGEST=true` → 이벤트 발생 → 500 응답이 반복될 때 **재시도 도착 시각을 로그로 기록** — 공식 문서의 10·30·120·300·900·…초와 맞는지. 이후 `false` 로 재기동 → 다음 재시도에 정상 적재되는지.
 
 ### 보류 — 지금 하지 않는다
@@ -77,6 +77,7 @@
 |---|---|---|---|
 | 2026-08-03 | 로컬 스모크 (모의) | 3단계·중복 방어·워커 집기 정상 | 해당 없음 (벤더 미연동) |
 | 2026-08-03 | 로컬 스모크 재확인 (bank-webhook 개명 후) | ①INSERTED→200 ②중복 DUPLICATE→200·인박스 1행 ③id 없는 payload 는 해시 fallback 으로 적재 ④⑤서명 없음·위조 서명 401·미적재 (JWKS 실URL) ⑥FAIL_INGEST=true 500·미적재. 워커 3초 내 prcs_yn=Y | 해당 없음 (벤더 미연동) |
+| 2026-08-03 | ★ 중복 방어 실증 (시나리오 2) | 실이벤트(7b1090f7)의 원문 바이트+원 서명 재전송 → 서명 검증 통과 후 PK 충돌 → `DUPLICATE` + 200, 인박스 4행 불변·기처리 행 영향 없음 | **일치** — noti_id PK 만으로 중복 방어 충분, 중복도 200 |
 | 2026-08-03 | MySQL JSON 정규화 발견 (중복 테스트 1차) | DB 에서 꺼낸 payload + 원 서명으로 재전송 → **401 서명 불일치**. MySQL `JSON` 컬럼이 저장 시 정규화(키 재정렬·공백)해서 수신 당시 바이트가 소실 — detached JWS 는 바이트 서명이라 재검증 불가. 서명 검증이 1바이트 변조도 거절함은 부수 확인 | **설계 시사점**: `payload JSONB` 도 동일 정규화 — `bcm_raw_tx_l.payload_hash`(원문 SHA-256)는 **수신 시점 와이어 바이트로 계산**해야 하고, 바이트 수준 "원본 그대로"가 필요하면 TEXT 보관이어야 한다. waas-wiki 03-bcm-db 반영 후보 |
 | 2026-08-03 | 인박스 SQLite → MySQL 전환 | 재배포 시 이벤트 소실(emptyDir) 해결로 MySQL(bank_service, RDS) 채택 — 설계 DDL 그대로(JSONB→JSON 만 번역, 사본 docs/bcm_whk_l.mysql.sql). 접속은 bank-service-secret 재사용. 일회용 MySQL 로 스모크 통과(INSERT IGNORE 중복 방어·워커·JSON 유효성·감사 센티넬). **배포 후 확인 필요**: pod→RDS 접속 | 해당 없음 (인프라) — 오히려 설계(실 RDB)와 더 가까워짐 |
 | 2026-08-03 | ★ 실입금 웹훅 수신 (시나리오 1 + payload 실물) | proxy 적용 후 벤더 재시도분 정상 수신 — `transaction.created`(CONFIRMING·conf 1) → `status.updated`(COMPLETED·conf 3), 같은 tx. JWKS 실서명 검증 통과(INSERTED), 워커 처리 Y. payload 전 필드가 설계 가정과 일치, 원본 docs/payload-samples/ 보존 | **일치** — 정정 불요. 추가 발견만 QnA 반영 후보 |
