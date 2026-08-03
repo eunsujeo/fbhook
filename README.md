@@ -28,13 +28,13 @@ set -a; source .env; set +a
 ```bash
 aws login                       # 세션 만료 시 재인증
 ./k8s/deploy.sh                 # ECR 빌드·푸시 → kubectl apply → rollout
-# endpoint: https://fbhook.a3o18.cloud/webhook ← Fireblocks 콘솔 웹훅 v2 에 등록
+# endpoint: https://bank-webhook.a3o18.cloud/webhook ← Fireblocks 콘솔 웹훅 v2 에 등록
 ```
 
 공개 경로는 `/webhook`·`/health` 뿐. `/inbox` 는 port-forward 로 본다:
 
 ```bash
-kubectl port-forward svc/fbhook -n poc 8080:80
+kubectl port-forward svc/bank-webhook -n poc 8080:80
 curl -s localhost:8080/inbox
 ```
 

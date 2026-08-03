@@ -1,9 +1,9 @@
 # 공개 ingress — Fireblocks 가 push 할 경로만 연다 (/webhook · ALB 헬스체크용 /health).
-# /inbox 는 공개하지 않는다 — kubectl port-forward svc/fbhook -n poc 8080:80 으로 본다.
+# /inbox 는 공개하지 않는다 — kubectl port-forward svc/bank-webhook -n poc 8080:80 으로 본다.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: fbhook-ingress
+  name: bank-webhook-ingress
   namespace: poc
   annotations:
     # fireblocks-learning 의 public ingress 와 같은 ALB 그룹·인증서를 공유
@@ -23,20 +23,20 @@ metadata:
 spec:
   ingressClassName: alb
   rules:
-    - host: fbhook.a3o18.cloud
+    - host: bank-webhook.a3o18.cloud
       http:
         paths:
           - path: /webhook
             pathType: Prefix
             backend:
               service:
-                name: fbhook
+                name: bank-webhook
                 port:
                   number: 80
           - path: /health
             pathType: Exact
             backend:
               service:
-                name: fbhook
+                name: bank-webhook
                 port:
                   number: 80

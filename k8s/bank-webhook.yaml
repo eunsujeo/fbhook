@@ -1,25 +1,25 @@
-# fbhook — Fireblocks 웹훅 v2 수신 PoC (namespace poc 는 fireblocks-learning 이 만든 것을 공유)
+# bank-webhook (구 fbhook) — Fireblocks 웹훅 v2 수신 PoC (namespace poc 는 fireblocks-learning 이 만든 것을 공유)
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: fbhook
+  name: bank-webhook
   namespace: poc
   labels:
-    app: fbhook
+    app: bank-webhook
 spec:
   # SQLite 인박스가 pod 로컬 한 파일이라 replica 는 반드시 1 (PK 중복 방어가 파일 단위)
   replicas: 1
   selector:
     matchLabels:
-      app: fbhook
+      app: bank-webhook
   template:
     metadata:
       labels:
-        app: fbhook
+        app: bank-webhook
     spec:
       containers:
-        - name: fbhook
-          image: 738095763664.dkr.ecr.ap-northeast-2.amazonaws.com/poc/fbhook:latest
+        - name: bank-webhook
+          image: 738095763664.dkr.ecr.ap-northeast-2.amazonaws.com/poc/bank-webhook:latest
           ports:
             - containerPort: 8080
           env:
@@ -66,11 +66,11 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: fbhook
+  name: bank-webhook
   namespace: poc
 spec:
   selector:
-    app: fbhook
+    app: bank-webhook
   ports:
     - port: 80
       targetPort: 8080
