@@ -34,10 +34,13 @@ private val json = Json { ignoreUnknownKeys = true }
 
 fun main() {
     val port = System.getenv("PORT")?.toIntOrNull() ?: 3000
-    val dbPath = System.getenv("DB_PATH") ?: "fbhook.db"
+    // 로컬 기본값은 fireblocks-learning 의 docker MySQL (localhost:13306/bank_service)
+    val dbUrl = System.getenv("DB_URL") ?: "jdbc:mysql://localhost:13306/bank_service"
+    val dbUser = System.getenv("DB_USERNAME") ?: "root"
+    val dbPassword = System.getenv("DB_PASSWORD") ?: ""
     val failIngest = System.getenv("FAIL_INGEST") == "true"
 
-    Db.init(dbPath)
+    Db.init(dbUrl, dbUser, dbPassword)
 
     embeddedServer(Netty, port = port) {
         Worker.start(this)

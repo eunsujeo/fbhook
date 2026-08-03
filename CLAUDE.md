@@ -28,7 +28,7 @@ Fireblocks **웹훅 v2 수신 PoC** (Kotlin). 블록체인 매니저 감지 설�
 src/main/kotlin/com/bcm/fbhook/
   Main.kt       ← 수신부 3단계 (POST /webhook) + 점검 (GET /inbox·/health)
   Signature.kt  ← JWKS detached JWS 검증 (+ SKIP 스위치)
-  Db.kt         ← 인박스 bcm_whk_l (SQLite) — insert/집기/처리표시
+  Db.kt         ← 인박스 bcm_whk_l (MySQL bank_service) — insert/집기/처리표시. DDL 은 외부 소유 (사본 docs/bcm_whk_l.mysql.sql)
   Worker.kt     ← 판단 워커 스텁 (2초 주기 집기 → 로그 → 완료)
 ```
 

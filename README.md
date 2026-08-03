@@ -8,7 +8,7 @@
 | 원 설계 | 이 PoC |
 |---|---|
 | 수신부는 요청당 딱 3단계 — 서명 검증 → 인박스 적재 → 200 | `POST /webhook` 이 그대로 3단계. 판단·발행은 수신에서 하지 않는다 |
-| 수신 인박스 `bcm_whk_l` — `noti_id` PK 가 중복 수신 방어 | SQLite 동일 테이블·컬럼(코어 규약 축약형). `INSERT OR IGNORE` → 중복도 200 |
+| 수신 인박스 `bcm_whk_l` — `noti_id` PK 가 중복 수신 방어 | MySQL(bank_service) 동일 테이블·컬럼 — 설계 DDL 그대로 (사본 docs/bcm_whk_l.mysql.sql). `INSERT IGNORE` → 중복도 200 |
 | 판단 워커 — 미처리를 오래된 순으로 집기 | `Worker` 코루틴이 2초 주기 집기 → 로그 → 처리 표시 (분류·귀속·전이 비교·outbox 는 범위 밖 — 스텁) |
 | 서명 검증 — `Fireblocks-Webhook-Signature`, detached JWS RS512, JWKS 자동 로테이션 | nimbus-jose-jwt 로 동일 검증. JWKS 는 캐시 + 실패 시 1회 재조회(로테이션 대응) |
 | 장애 시 500 → 벤더 재시도(지수 백오프) | `FAIL_INGEST=true` 스위치로 500 을 강제해 재시도를 관찰 |

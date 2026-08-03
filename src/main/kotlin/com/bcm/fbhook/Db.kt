@@ -6,33 +6,36 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 /**
- * 인박스(bcm_whk_l) — 설계 문서(BC/설계/03-bcm-db.md)의 수신 인박스 축소판.
- * noti_id PK 가 중복 수신 방어. 컬럼 이름·형은 코어 규약(일시 VARCHAR(16) 등)을 따라
- * PoC 가 곧 설계 검증이 되게 한다. (감사 4컬럼은 PoC 범위 밖이라 생략)
+ * 인박스(bcm_whk_l) — 설계 문서(BC/설계/03-bcm-db.md)의 수신 인박스, MySQL(bank_service).
+ * noti_id PK 가 중복 수신 방어. 테이블은 외부(DBA/설계) 소유 — 앱은 DDL 을 만들지 않는다.
+ * DDL 사본: docs/bcm_whk_l.mysql.sql
  */
 object Db {
     private val dttm: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMddHHmmss")
-    private lateinit var conn: Connection
 
-    fun init(path: String) {
-        conn = DriverManager.getConnection("jdbc:sqlite:$path")
-        conn.createStatement().use { st ->
-            st.execute("PRAGMA journal_mode=WAL")
-            st.execute(
-                """
-                CREATE TABLE IF NOT EXISTS bcm_whk_l (
-                  noti_id     TEXT PRIMARY KEY,   -- 웹훅 알림 id (벤더 v2 UUID) — 중복 수신 방어
-                  evnt_typ    TEXT,               -- 벤더 eventType
-                  vndr_tx_id  TEXT,               -- 이 알림이 가리키는 거래
-                  payload     TEXT NOT NULL,      -- 알림 원본 그대로
-                  rcv_dttm    TEXT NOT NULL,      -- 수신 일시 (yyyyMMddHHmmss)
-                  prcs_yn     TEXT NOT NULL DEFAULT 'N',
-                  prcs_dttm   TEXT
-                )
-                """.trimIndent()
-            )
-            st.execute("CREATE INDEX IF NOT EXISTS idx_bcm_whk_pick ON bcm_whk_l (prcs_yn, rcv_dttm)")
+    private lateinit var url: String
+    private lateinit var user: String
+    private lateinit var password: String
+    private var conn: Connection? = null
+
+    fun init(url: String, user: String, password: String) {
+        this.url = url
+        this.user = user
+        this.password = password
+        // eager 접속 시도 — 실패해도 죽지 않는다 (수신기는 살아서 500 을 주고, 벤더 재시도가 복구를 담당)
+        runCatching { conn() }.onFailure {
+            org.slf4j.LoggerFactory.getLogger(javaClass).warn("DB 초기 접속 실패 — 요청 시 재시도: {}", it.message)
         }
+    }
+
+    /** 재연결 안전 커넥션 — 끊겼으면(유휴 타임아웃·failover) 다시 연다 */
+    @Synchronized
+    private fun conn(): Connection {
+        val c = conn
+        if (c != null && !c.isClosed && c.isValid(1)) return c
+        val fresh = DriverManager.getConnection(url, user, password)
+        conn = fresh
+        return fresh
     }
 
     enum class InsertResult { INSERTED, DUPLICATE }
@@ -40,8 +43,8 @@ object Db {
     /** 수신 적재 — insert 충돌(같은 noti_id) = 중복 전달 → 무시하고 200 을 주기 위해 DUPLICATE 반환 */
     @Synchronized
     fun insertNotification(notiId: String, evntTyp: String?, vndrTxId: String?, payload: String): InsertResult {
-        conn.prepareStatement(
-            "INSERT OR IGNORE INTO bcm_whk_l (noti_id, evnt_typ, vndr_tx_id, payload, rcv_dttm) VALUES (?, ?, ?, ?, ?)"
+        conn().prepareStatement(
+            "INSERT IGNORE INTO bcm_whk_l (noti_id, evnt_typ, vndr_tx_id, payload, rcv_dttm) VALUES (?, ?, ?, ?, ?)"
         ).use { ps ->
             ps.setString(1, notiId)
             ps.setString(2, evntTyp)
@@ -57,7 +60,7 @@ object Db {
     /** 판단 워커의 집기 — 미처리 오래된 순 */
     @Synchronized
     fun pickUnprocessed(limit: Int): List<Row> {
-        conn.prepareStatement(
+        conn().prepareStatement(
             "SELECT noti_id, evnt_typ, vndr_tx_id, rcv_dttm, prcs_yn FROM bcm_whk_l WHERE prcs_yn = 'N' ORDER BY rcv_dttm LIMIT ?"
         ).use { ps ->
             ps.setInt(1, limit)
@@ -72,7 +75,7 @@ object Db {
 
     @Synchronized
     fun markProcessed(notiId: String) {
-        conn.prepareStatement("UPDATE bcm_whk_l SET prcs_yn = 'Y', prcs_dttm = ? WHERE noti_id = ?").use { ps ->
+        conn().prepareStatement("UPDATE bcm_whk_l SET prcs_yn = 'Y', prcs_dttm = ? WHERE noti_id = ?").use { ps ->
             ps.setString(1, LocalDateTime.now().format(dttm))
             ps.setString(2, notiId)
             ps.executeUpdate()
@@ -82,7 +85,7 @@ object Db {
     /** 점검용 — payload 원본 조회 (GET /inbox/{notiId}) */
     @Synchronized
     fun payload(notiId: String): String? {
-        conn.prepareStatement("SELECT payload FROM bcm_whk_l WHERE noti_id = ?").use { ps ->
+        conn().prepareStatement("SELECT payload FROM bcm_whk_l WHERE noti_id = ?").use { ps ->
             ps.setString(1, notiId)
             val rs = ps.executeQuery()
             return if (rs.next()) rs.getString(1) else null
@@ -93,7 +96,7 @@ object Db {
     @Synchronized
     fun recent(limit: Int, includePayload: Boolean = false): List<Row> {
         val cols = if (includePayload) ", payload" else ""
-        conn.prepareStatement(
+        conn().prepareStatement(
             "SELECT noti_id, evnt_typ, vndr_tx_id, rcv_dttm, prcs_yn$cols FROM bcm_whk_l ORDER BY rcv_dttm DESC LIMIT ?"
         ).use { ps ->
             ps.setInt(1, limit)
