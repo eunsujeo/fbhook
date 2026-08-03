@@ -79,6 +79,16 @@ object Db {
         }
     }
 
+    /** 점검용 — payload 원본 조회 (GET /inbox/{notiId}) */
+    @Synchronized
+    fun payload(notiId: String): String? {
+        conn.prepareStatement("SELECT payload FROM bcm_whk_l WHERE noti_id = ?").use { ps ->
+            ps.setString(1, notiId)
+            val rs = ps.executeQuery()
+            return if (rs.next()) rs.getString(1) else null
+        }
+    }
+
     /** 점검용 — 최근 수신분 (GET /inbox) */
     @Synchronized
     fun recent(limit: Int): List<Row> {

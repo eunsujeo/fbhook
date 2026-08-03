@@ -43,7 +43,8 @@ curl -s localhost:8080/inbox
 | | |
 |---|---|
 | `POST /webhook` | 수신 3단계. 서명 실패 401 · 중복 200 · `FAIL_INGEST` 시 500 |
-| `GET /inbox?limit=20` | 인박스 최근 수신분 (수신일시 · 처리여부 · noti_id · eventType · txId) |
+| `GET /inbox?limit=20` | 인박스 최근 수신분 JSON (noti_id · eventType · txId · 수신일시 · 처리여부) |
+| `GET /inbox/{notiId}` | 해당 알림의 payload 원본 JSON — v2 실물 구조 확인용. 없으면 404 |
 | `GET /health` | ok |
 
 ## 환경 변수

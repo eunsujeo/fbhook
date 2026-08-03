@@ -1,5 +1,6 @@
 package com.bcm.fbhook
 
+import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.call
 import io.ktor.server.engine.embeddedServer
@@ -10,8 +11,11 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.addJsonObject
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import org.slf4j.LoggerFactory
 import java.security.MessageDigest
 
@@ -75,10 +79,28 @@ fun main() {
             get("/inbox") {
                 val limit = call.request.queryParameters["limit"]?.toIntOrNull() ?: 20
                 val rows = Db.recent(limit)
-                val out = rows.joinToString("\n") {
-                    "${it.rcvDttm}  ${it.prcsYn}  ${it.notiId}  ${it.evntTyp ?: "?"}  ${it.vndrTxId ?: "?"}"
+                val out = buildJsonArray {
+                    rows.forEach { r ->
+                        addJsonObject {
+                            put("notiId", r.notiId)
+                            put("eventType", r.evntTyp)
+                            put("txId", r.vndrTxId)
+                            put("rcvDttm", r.rcvDttm)
+                            put("prcsYn", r.prcsYn)
+                        }
+                    }
                 }
-                call.respondText(out.ifEmpty { "(비어 있음)" })
+                call.respondText(out.toString(), ContentType.Application.Json)
+            }
+
+            // payload 원본 — v2 실물 구조 확인(이 PoC 의 핵심 산출물)용
+            get("/inbox/{notiId}") {
+                val payload = call.parameters["notiId"]?.let { Db.payload(it) }
+                if (payload == null) {
+                    call.respondText("not found", status = HttpStatusCode.NotFound)
+                } else {
+                    call.respondText(payload, ContentType.Application.Json)
+                }
             }
         }
     }.start(wait = true)
