@@ -40,7 +40,7 @@
 
 ### 2. 실서명 검증 (README 시나리오 1)
 
-- [ ] **pod egress 허용 신청** ★ 실서명 검증의 선행 조건 — pod 에서 `keys.fireblocks.io:443` 아웃바운드가 차단되어 있어(2026-08-03 실측) JWKS 를 못 가져온다. 인바운드(벤더 IP prefix list)와 별개로 **아웃바운드 허용**이 필요. 열리면 재배포 없이 다음 웹훅부터 검증 성공한다.
+- [x] **JWKS 아웃바운드 = 사내 proxy 경유로 해결** — pod 직접 egress 는 차단이 정상(신청 불필요). 클러스터 규약대로 사내 proxy(`bank-service-config` ConfigMap 의 proxy-host/proxy-port, 10.232.221.91:3128)를 `JAVA_TOOL_OPTIONS` 의 `-Dhttps.proxyHost/Port` 로 주입 → `JWKSet.load` 가 자동으로 proxy 를 탄다. 위조 서명 401 + "JWKS 로드 — 키 2개" 로그로 검증 완료.
 - [x] JWKS·`SKIP_SIGNATURE_VERIFY=false` 는 `k8s/bank-webhook.yaml` 에 기본 반영.
 - [ ] sandbox 에서 테스트 이벤트(또는 testnet 입금) 발생 → 수신 로그에 `INSERTED` 확인 = JWKS 검증 통과.
 - [ ] 받은 본문을 1바이트 바꿔 같은 서명 헤더로 curl 재전송 → **401 이어야 한다**.

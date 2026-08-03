@@ -31,6 +31,23 @@ spec:
             # sandbox 워크스페이스면 https://sandbox-keys.fireblocks.io/.well-known/jwks.json
             - name: FIREBLOCKS_JWKS_URL
               value: https://keys.fireblocks.io/.well-known/jwks.json
+            # 아웃바운드는 직접 못 나간다(egress 차단) — 사내 proxy 경유가 클러스터 규약.
+            # 주소는 bank-service-config ConfigMap 의 proxy-host/proxy-port 를 공유한다.
+            - name: HTTPS_PROXY_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: bank-service-config
+                  key: proxy-host
+            - name: HTTPS_PROXY_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: bank-service-config
+                  key: proxy-port
+            - name: JAVA_TOOL_OPTIONS
+              value: >-
+                -Dhttps.proxyHost=$(HTTPS_PROXY_HOST)
+                -Dhttps.proxyPort=$(HTTPS_PROXY_PORT)
+                -Dhttp.nonProxyHosts=*.svc.cluster.local|localhost|127.0.0.1|169.254.169.254
             - name: SKIP_SIGNATURE_VERIFY
               value: "false"
             # 벤더 재시도 관찰(시나리오 3) 때만 "true" 로 바꿔 재배포
