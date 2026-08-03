@@ -113,20 +113,19 @@ private data class Extracted(val notiId: String, val eventType: String?, val txI
 
 /**
  * v2 알림에서 알림 id·eventType·tx id 를 뽑는다.
- * 실물 구조 확인 전이라 흔한 키 이름을 순서대로 시도하고,
- * 알림 id 를 못 찾으면 본문 해시를 대신 쓴다 — 그래도 같은 본문의 재전달은 dedup 된다.
+ * 키는 실물 payload 로 확정 (2026-08-03, docs/payload-samples/):
+ * 최상위 `id`(알림 UUID)·`eventType`, tx 는 `data.id` (최상위 `resourceId` 와 동일값).
+ * 파싱 불가·id 누락은 v2 규격 밖 — 수신은 죽이지 않고 해시로 적재만 한다 (재전달 dedup 유지).
  */
 private fun extractFields(text: String): Extracted {
     return try {
         val root = json.parseToJsonElement(text).jsonObject
-        val notiId = root["id"]?.jsonPrimitive?.content
-            ?: root["notificationId"]?.jsonPrimitive?.content
-            ?: sha256(text)
+        val notiId = root["id"]?.jsonPrimitive?.content ?: run {
+            log.warn("v2 규격 밖 payload — 최상위 id 없음, 해시로 적재")
+            sha256(text)
+        }
         val eventType = root["eventType"]?.jsonPrimitive?.content
-            ?: root["type"]?.jsonPrimitive?.content
-        val data = root["data"]?.jsonObject
-        val txId = data?.get("id")?.jsonPrimitive?.content
-            ?: root["resourceId"]?.jsonPrimitive?.content
+        val txId = root["data"]?.jsonObject?.get("id")?.jsonPrimitive?.content
         Extracted(notiId, eventType, txId)
     } catch (e: Exception) {
         log.warn("payload 파싱 실패 — 해시를 noti_id 로 사용: {}", e.message)

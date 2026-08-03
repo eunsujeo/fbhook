@@ -47,12 +47,12 @@
 
 ### 3. payload 실물 확인 ★ 이 PoC 의 핵심 산출물
 
-- [ ] `GET /inbox`(목록 JSON)·`GET /inbox/{notiId}`(payload 원본 JSON)로 v2 알림의 실물 구조 확인 (ingress 에 공개 — ALB 앞단 IP 제어 전제, `https://bank-webhook.a3o18.cloud/inbox`):
-  - 알림 id 의 실제 키 이름 (지금 가정: `id`)
-  - eventType 의 실제 키 이름·값 형식 (지금 가정: `eventType`)
-  - tx 객체 위치·필드 (지금 가정: `data.id`, `data.status` — status·subStatus·numOfConfirmations·source·destination 이 설계 가정과 맞는지)
-- [ ] 확인되면 `Main.kt` 의 `extractFields` 를 **확정 키로 고정**하고, 방어적 fallback 제거.
-- [ ] **설계 가정과 다른 게 나오면 → waas-wiki 정정 목록에 기록** (아래 "결과 기록" 절).
+- [x] v2 실물 구조 확인 완료 (2026-08-03, 실입금 이벤트 2건 — **원본은 `docs/payload-samples/` 에 보존**):
+  - 알림 id = 최상위 `id` (UUID) ✅ · eventType = `eventType` (`transaction.created` 등 구독형식 그대로) ✅
+  - tx = `data.id`·`data.status` ✅ — `subStatus`·`numOfConfirmations`·`source`/`destination`(`{id,type,name,subType}` 객체) 전부 설계 가정과 일치
+  - 추가 발견: 최상위 `resourceId`(tx id 와 동일)·`webhookId`·`workspaceId`·`createdAt`(epoch ms), `data.txHash`·`blockInfo`·`amountInfo`(문자열 금액)·`assetType`. `transaction.created` 가 이미 `CONFIRMING`+txHash 를 담고 옴 — 입금 이벤트는 체인 감지 시점부터 시작.
+- [x] `extractFields` 확정 키로 고정 — 대체 키(fallback) 제거, 규격 밖 payload 만 해시 적재 유지.
+- [x] 설계 가정과 다른 것 **없음** → waas-wiki 정정 불요. 단 "추가 발견" 사실들은 QnA 문서(01-qna.md) 실측 확정 절에 추가할 후보.
 
 ### 4. 중복·재시도 (README 시나리오 2~3)
 
@@ -77,6 +77,7 @@
 |---|---|---|---|
 | 2026-08-03 | 로컬 스모크 (모의) | 3단계·중복 방어·워커 집기 정상 | 해당 없음 (벤더 미연동) |
 | 2026-08-03 | 로컬 스모크 재확인 (bank-webhook 개명 후) | ①INSERTED→200 ②중복 DUPLICATE→200·인박스 1행 ③id 없는 payload 는 해시 fallback 으로 적재 ④⑤서명 없음·위조 서명 401·미적재 (JWKS 실URL) ⑥FAIL_INGEST=true 500·미적재. 워커 3초 내 prcs_yn=Y | 해당 없음 (벤더 미연동) |
+| 2026-08-03 | ★ 실입금 웹훅 수신 (시나리오 1 + payload 실물) | proxy 적용 후 벤더 재시도분 정상 수신 — `transaction.created`(CONFIRMING·conf 1) → `status.updated`(COMPLETED·conf 3), 같은 tx. JWKS 실서명 검증 통과(INSERTED), 워커 처리 Y. payload 전 필드가 설계 가정과 일치, 원본 docs/payload-samples/ 보존 | **일치** — 정정 불요. 추가 발견만 QnA 반영 후보 |
 | 2026-08-03 | 첫 실웹훅 → 크래시 루프 | 테스트 이벤트 도착 시점에 pod 137 재시작 반복. 원인: `JWKSet.load` 가 타임아웃 없는 블로킹 호출인데 pod egress(`keys.fireblocks.io:443`) 차단으로 무한 대기 → 벤더 재시도마다 스레드 잠김 → /health 응답 불가 → liveness kill → emptyDir 인박스 소실. 수정: JWKS 3초 타임아웃 + 검증을 Dispatchers.IO 로 분리. **egress 허용 신청 필요**(체크리스트) | **설계 시사점**: 수신부의 "즉시 응답" 원칙은 서명 검증의 외부 I/O 까지 포함해 지켜야 한다 — JWKS 조회에 타임아웃·이벤트루프 분리가 없으면 폭주 아닌 평시에도 수신기가 죽는다. waas-wiki 99-detection-detail 에 반영 후보 |
 | 2026-08-03 | EKS 첫 배포 트러블슈팅 | ① ingress `group.order: 1010` 이 컨트롤러 허용 범위(±1000) 초과 → **stf-dev-public-v2 그룹 전체 reconcile 차단** — 1000 으로 수정해 해소. ② `bank-webhook-ingress` 는 3/5 부터 존재하던 것(callback-signer 용, 대상 서비스는 이미 삭제됨)을 우리가 덮어씀 — pg166.io 호스트·인증서 복원함. ③ 사무실 망 프록시(Forward Trust CA)가 `*.a3o18.cloud` 를 차단(503 접근 차단 안내) → **점검은 `https://bank-webhook.pg166.io` 로**. ④ ALB SG 443 은 prefix list 제한 → Fireblocks IP 허용 신청 필요(체크리스트 반영). `/health` ok·`/inbox` [] 확인 | 해당 없음 (인프라) |
 |  |  |  |  |
