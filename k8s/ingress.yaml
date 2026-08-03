@@ -13,7 +13,8 @@ metadata:
     alb.ingress.kubernetes.io/group.order: '1000'
     alb.ingress.kubernetes.io/target-group-attributes: deregistration_delay.timeout_seconds=30
     alb.ingress.kubernetes.io/scheme: internet-facing
-    alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:ap-northeast-2:738095763664:certificate/ad02a07d-77c0-4ba2-8cad-d2d2a20070b0
+    # 인증서 2장: *.a3o18.cloud + *.pg166.io — 사내망 프록시가 a3o18.cloud 를 차단해서 pg166.io 로도 접근한다
+    alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:ap-northeast-2:738095763664:certificate/ad02a07d-77c0-4ba2-8cad-d2d2a20070b0,arn:aws:acm:ap-northeast-2:738095763664:certificate/194ddd73-76ba-49bd-90ba-e4c6ce81a131
     alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS": 443}]'
     alb.ingress.kubernetes.io/backend-protocol: HTTP
     alb.ingress.kubernetes.io/healthcheck-path: /health
@@ -25,6 +26,31 @@ spec:
   ingressClassName: alb
   rules:
     - host: bank-webhook.a3o18.cloud
+      http:
+        paths:
+          - path: /webhook
+            pathType: Prefix
+            backend:
+              service:
+                name: bank-webhook
+                port:
+                  number: 80
+          - path: /health
+            pathType: Exact
+            backend:
+              service:
+                name: bank-webhook
+                port:
+                  number: 80
+          - path: /inbox
+            pathType: Prefix
+            backend:
+              service:
+                name: bank-webhook
+                port:
+                  number: 80
+    # 사내망 접근용 — 사무실 프록시가 *.a3o18.cloud 를 차단(503 접근 차단 안내)해서 pg166.io 경유로 점검한다
+    - host: bank-webhook.pg166.io
       http:
         paths:
           - path: /webhook

@@ -35,6 +35,7 @@
 ### 1. EKS 배포 + 웹훅 등록
 
 - [ ] `./k8s/deploy.sh` — ECR 빌드·푸시 → kubectl apply → rollout. 끝나면 `curl https://bank-webhook.a3o18.cloud/health` 로 확인 (ALB 그룹에 룰 반영까지 1~2분).
+- [ ] **Fireblocks 웹훅 소스 IP 허용 신청** ★ 등록 전 필수 — 공개 ALB(stf-dev-eks-public)의 SG 443 은 prefix list(사내 IP·신청 대역)로만 열려 있어서, 벤더 IP 를 추가하지 않으면 웹훅이 SG 에서 막힌다. Fireblocks 문서의 웹훅 egress IP 목록을 확인해 기존 절차(agit 신청 — SG 규칙 Description 의 링크 참조)로 추가한다.
 - [ ] Fireblocks 콘솔(웹훅 v2)에서 `https://bank-webhook.a3o18.cloud/webhook` 을 endpoint 로 등록. **구독은 설계와 동일하게 3종만**: `transaction.created` · `transaction.status.updated` · `transaction.approval_status.updated` (콘솔에서 Transactions 그룹을 펼쳐 3개만 체크 — 그룹 전체 체크 금지).
 
 ### 2. 실서명 검증 (README 시나리오 1)
@@ -75,6 +76,7 @@
 |---|---|---|---|
 | 2026-08-03 | 로컬 스모크 (모의) | 3단계·중복 방어·워커 집기 정상 | 해당 없음 (벤더 미연동) |
 | 2026-08-03 | 로컬 스모크 재확인 (bank-webhook 개명 후) | ①INSERTED→200 ②중복 DUPLICATE→200·인박스 1행 ③id 없는 payload 는 해시 fallback 으로 적재 ④⑤서명 없음·위조 서명 401·미적재 (JWKS 실URL) ⑥FAIL_INGEST=true 500·미적재. 워커 3초 내 prcs_yn=Y | 해당 없음 (벤더 미연동) |
+| 2026-08-03 | EKS 첫 배포 트러블슈팅 | ① ingress `group.order: 1010` 이 컨트롤러 허용 범위(±1000) 초과 → **stf-dev-public-v2 그룹 전체 reconcile 차단** — 1000 으로 수정해 해소. ② `bank-webhook-ingress` 는 3/5 부터 존재하던 것(callback-signer 용, 대상 서비스는 이미 삭제됨)을 우리가 덮어씀 — pg166.io 호스트·인증서 복원함. ③ 사무실 망 프록시(Forward Trust CA)가 `*.a3o18.cloud` 를 차단(503 접근 차단 안내) → **점검은 `https://bank-webhook.pg166.io` 로**. ④ ALB SG 443 은 prefix list 제한 → Fireblocks IP 허용 신청 필요(체크리스트 반영). `/health` ok·`/inbox` [] 확인 | 해당 없음 (인프라) |
 |  |  |  |  |
 
 ## 하지 않는 것 (범위 밖 — CLAUDE.md 참조)
