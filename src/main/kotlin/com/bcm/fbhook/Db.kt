@@ -52,7 +52,7 @@ object Db {
         }
     }
 
-    data class Row(val notiId: String, val evntTyp: String?, val vndrTxId: String?, val rcvDttm: String, val prcsYn: String)
+    data class Row(val notiId: String, val evntTyp: String?, val vndrTxId: String?, val rcvDttm: String, val prcsYn: String, val payload: String? = null)
 
     /** 판단 워커의 집기 — 미처리 오래된 순 */
     @Synchronized
@@ -89,17 +89,21 @@ object Db {
         }
     }
 
-    /** 점검용 — 최근 수신분 (GET /inbox) */
+    /** 점검용 — 최근 수신분 (GET /inbox). includePayload 면 원본 payload 포함 (?full=true) */
     @Synchronized
-    fun recent(limit: Int): List<Row> {
+    fun recent(limit: Int, includePayload: Boolean = false): List<Row> {
+        val cols = if (includePayload) ", payload" else ""
         conn.prepareStatement(
-            "SELECT noti_id, evnt_typ, vndr_tx_id, rcv_dttm, prcs_yn FROM bcm_whk_l ORDER BY rcv_dttm DESC LIMIT ?"
+            "SELECT noti_id, evnt_typ, vndr_tx_id, rcv_dttm, prcs_yn$cols FROM bcm_whk_l ORDER BY rcv_dttm DESC LIMIT ?"
         ).use { ps ->
             ps.setInt(1, limit)
             val rs = ps.executeQuery()
             val rows = mutableListOf<Row>()
             while (rs.next()) {
-                rows += Row(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5))
+                rows += Row(
+                    rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5),
+                    if (includePayload) rs.getString(6) else null
+                )
             }
             return rows
         }

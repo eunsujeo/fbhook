@@ -13,6 +13,7 @@ import io.ktor.server.routing.routing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.jsonObject
@@ -84,7 +85,8 @@ fun main() {
 
             get("/inbox") {
                 val limit = call.request.queryParameters["limit"]?.toIntOrNull() ?: 20
-                val rows = Db.recent(limit)
+                val full = call.request.queryParameters["full"] == "true"
+                val rows = Db.recent(limit, includePayload = full)
                 val out = buildJsonArray {
                     rows.forEach { r ->
                         addJsonObject {
@@ -93,6 +95,11 @@ fun main() {
                             put("txId", r.vndrTxId)
                             put("rcvDttm", r.rcvDttm)
                             put("prcsYn", r.prcsYn)
+                            if (full && r.payload != null) {
+                                // 원본 그대로 — JSON 이 아니면(이론상) 문자열로라도 보여준다
+                                put("payload", runCatching { json.parseToJsonElement(r.payload) }
+                                    .getOrElse { JsonPrimitive(r.payload) })
+                            }
                         }
                     }
                 }
