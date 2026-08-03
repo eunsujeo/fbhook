@@ -64,7 +64,11 @@ fun main() {
                 }
 
                 // 중복(재전달) 테스트용 — 같은 본문+이 헤더를 curl 로 재전송하면 벤더 재전달이 재연된다 (PoC 한정 로그)
-                if (sig != null) log.info("서명 헤더 — {}", sig)
+                // 본문은 "수신 당시 바이트"를 남긴다 — MySQL JSON 컬럼은 정규화해서 재전송 재료가 못 된다 (실측)
+                if (sig != null) {
+                    log.info("서명 헤더 — {}", sig)
+                    log.info("본문 원문 — {}", body.decodeToString())
+                }
 
                 // 장애 모의 — 인박스 적재 실패 시 500 → 벤더가 재시도한다 (관찰용)
                 if (failIngest) {
