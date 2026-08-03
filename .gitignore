@@ -1,0 +1,8 @@
+.gradle/
+build/
+*.db
+*.db-*
+.env
+logs/
+.DS_Store
+.kotlin/
