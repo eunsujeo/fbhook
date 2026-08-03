@@ -1,0 +1,76 @@
+# fbhook — Fireblocks 웹훅 v2 수신 PoC (namespace poc 는 fireblocks-learning 이 만든 것을 공유)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fbhook
+  namespace: poc
+  labels:
+    app: fbhook
+spec:
+  # SQLite 인박스가 pod 로컬 한 파일이라 replica 는 반드시 1 (PK 중복 방어가 파일 단위)
+  replicas: 1
+  selector:
+    matchLabels:
+      app: fbhook
+  template:
+    metadata:
+      labels:
+        app: fbhook
+    spec:
+      containers:
+        - name: fbhook
+          image: 738095763664.dkr.ecr.ap-northeast-2.amazonaws.com/poc/fbhook:latest
+          ports:
+            - containerPort: 8080
+          env:
+            - name: PORT
+              value: "8080"
+            - name: DB_PATH
+              value: /data/fbhook.db
+            # 워크스페이스가 api.fireblocks.io(US 프로덕션 스택)라 JWKS 도 US 값.
+            # sandbox 워크스페이스면 https://sandbox-keys.fireblocks.io/.well-known/jwks.json
+            - name: FIREBLOCKS_JWKS_URL
+              value: https://keys.fireblocks.io/.well-known/jwks.json
+            - name: SKIP_SIGNATURE_VERIFY
+              value: "false"
+            # 벤더 재시도 관찰(시나리오 3) 때만 "true" 로 바꿔 재배포
+            - name: FAIL_INGEST
+              value: "false"
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 5
+      volumes:
+        # PoC 라 emptyDir — pod 재시작 시 인박스가 초기화된다 (payload 확인은 그 전에)
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: fbhook
+  namespace: poc
+spec:
+  selector:
+    app: fbhook
+  ports:
+    - port: 80
+      targetPort: 8080

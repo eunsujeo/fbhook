@@ -23,11 +23,19 @@ set -a; source .env; set +a
 ./gradlew run                   # http://localhost:3000
 ```
 
-공개 HTTPS (Fireblocks 가 push 하려면 필요):
+공개 HTTPS (Fireblocks 가 push 하려면 필요) — **AWS EKS 배포**. 사내망이 터널류(trycloudflare·localtunnel)를 차단해서, fireblocks-learning 과 같은 클러스터(`dev-temp-business` · namespace `poc` · 공개 ALB)에 올린다:
 
 ```bash
-cloudflared tunnel --url http://localhost:3000
-# 출력된 https URL 을 Fireblocks 콘솔 웹훅 v2 endpoint 로 등록 (sandbox/testnet 워크스페이스)
+aws login                       # 세션 만료 시 재인증
+./k8s/deploy.sh                 # ECR 빌드·푸시 → kubectl apply → rollout
+# endpoint: https://fbhook.a3o18.cloud/webhook ← Fireblocks 콘솔 웹훅 v2 에 등록
+```
+
+공개 경로는 `/webhook`·`/health` 뿐. `/inbox` 는 port-forward 로 본다:
+
+```bash
+kubectl port-forward svc/fbhook -n poc 8080:80
+curl -s localhost:8080/inbox
 ```
 
 ## 엔드포인트

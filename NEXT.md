@@ -14,6 +14,8 @@
 ## 현재 상태 (2026-08-03)
 
 - 스캐폴딩 완료 — Kotlin 2.4.0 · Ktor 3.5.1 · `./gradlew build` 통과.
+- **공개 URL 은 AWS EKS 로 확정** — 사내망이 터널류(trycloudflare·localtunnel)를 차단해서 cloudflared 방식 폐기. fireblocks-learning 과 같은 클러스터(`dev-temp-business` · namespace `poc` · 공개 ALB `stf-dev-public-v2`)에 배포한다. `Dockerfile`·`k8s/`(fbhook.yaml·ingress.yaml·deploy.sh) 준비 완료. DNS 는 `*.a3o18.cloud` 와일드카드가 이미 공개 ALB 를 가리켜서 ingress 적용만 하면 된다.
+- **JWKS URL 확정** — fireblocks-learning 이 `api.fireblocks.io`(US 프로덕션 스택)를 쓰므로 `https://keys.fireblocks.io/.well-known/jwks.json`. (sandbox 워크스페이스라면 `https://sandbox-keys.fireblocks.io/.well-known/jwks.json`.)
 - **로컬 스모크 통과** (SKIP_SIGNATURE_VERIFY=true · 모의 payload):
   - 수신 3단계 → 200 ✓
   - 같은 `id` 재전달 → `DUPLICATE` 로그 + 200, 인박스 1행 유지 ✓
@@ -25,25 +27,25 @@
 ### 0. 준비물
 
 - [ ] **Fireblocks sandbox(또는 testnet) 워크스페이스 접근** — 웹훅 v2 를 등록할 수 있어야 한다. 없으면 여기서 멈춤 — 발급이 선행.
-- [ ] **JWKS URL 확인** — 공식 문서 developers.fireblocks.com/reference/validating-webhooks 에서 환경별(sandbox/production) JWKS 엔드포인트 값을 확인해 `.env` 의 `FIREBLOCKS_JWKS_URL` 에 넣는다. 문서에 없으면 CSM 에 문의.
-- [ ] `cloudflared` 설치 (`brew install cloudflared`).
+- [x] **JWKS URL 확인** — `https://keys.fireblocks.io/.well-known/jwks.json` (위 "현재 상태" 참조). `k8s/fbhook.yaml` env 에 반영됨.
+- [ ] **AWS 인증** — `aws login` (세션 만료 시). kubectl 컨텍스트는 `dev-temp-business` 로 이미 설정돼 있다.
 
 **env 는 이게 전부다** — 이 서버는 수신 전용이라 Fireblocks 를 호출하지 않으므로 **API key 가 필요 없다**. 서명 검증도 공개키(JWKS)로만 한다. 채울 값은 사실상 `FIREBLOCKS_JWKS_URL` 하나(비밀값 아님 — 공개키 조회 주소).
 
-### 1. 공개 URL + 웹훅 등록
+### 1. EKS 배포 + 웹훅 등록
 
-- [ ] `./gradlew run` 으로 서버 기동 → `cloudflared tunnel --url http://localhost:3000` → 공개 https URL 확보.
-- [ ] Fireblocks 콘솔(웹훅 v2)에서 그 URL 을 endpoint 로 등록. **구독은 설계와 동일하게 3종만**: `transaction.created` · `transaction.status.updated` · `transaction.approval_status.updated`.
+- [ ] `./k8s/deploy.sh` — ECR 빌드·푸시 → kubectl apply → rollout. 끝나면 `curl https://fbhook.a3o18.cloud/health` 로 확인 (ALB 그룹에 룰 반영까지 1~2분).
+- [ ] Fireblocks 콘솔(웹훅 v2)에서 `https://fbhook.a3o18.cloud/webhook` 을 endpoint 로 등록. **구독은 설계와 동일하게 3종만**: `transaction.created` · `transaction.status.updated` · `transaction.approval_status.updated` (콘솔에서 Transactions 그룹을 펼쳐 3개만 체크 — 그룹 전체 체크 금지).
 
 ### 2. 실서명 검증 (README 시나리오 1)
 
-- [ ] `.env` 에 `FIREBLOCKS_JWKS_URL` 설정, `SKIP_SIGNATURE_VERIFY=false` 로 재기동.
+- [x] JWKS·`SKIP_SIGNATURE_VERIFY=false` 는 `k8s/fbhook.yaml` 에 기본 반영.
 - [ ] sandbox 에서 테스트 이벤트(또는 testnet 입금) 발생 → 수신 로그에 `INSERTED` 확인 = JWKS 검증 통과.
 - [ ] 받은 본문을 1바이트 바꿔 같은 서명 헤더로 curl 재전송 → **401 이어야 한다**.
 
 ### 3. payload 실물 확인 ★ 이 PoC 의 핵심 산출물
 
-- [ ] `GET /inbox` 와 DB 의 `payload` 원본으로 v2 알림의 실물 구조 확인:
+- [ ] `GET /inbox`(공개 안 함 — `kubectl port-forward svc/fbhook -n poc 8080:80` 후 localhost:8080)와 DB 의 `payload` 원본으로 v2 알림의 실물 구조 확인:
   - 알림 id 의 실제 키 이름 (지금 가정: `id`)
   - eventType 의 실제 키 이름·값 형식 (지금 가정: `eventType`)
   - tx 객체 위치·필드 (지금 가정: `data.id`, `data.status` — status·subStatus·numOfConfirmations·source·destination 이 설계 가정과 맞는지)
@@ -53,7 +55,7 @@
 ### 4. 중복·재시도 (README 시나리오 2~3)
 
 - [ ] **중복**: 벤더가 같은 알림을 재전달하는 상황(응답 지연 등) → `DUPLICATE` + 200 확인.
-- [ ] **벤더 재시도 간격 실측**: `FAIL_INGEST=true` 로 재기동 → 이벤트 발생 → 500 응답이 반복될 때 **재시도 도착 시각을 로그로 기록** — 공식 문서의 10·30·120·300·900·…초와 맞는지. 이후 `false` 로 재기동 → 다음 재시도에 정상 적재되는지.
+- [ ] **벤더 재시도 간격 실측**: `kubectl set env deployment/fbhook -n poc FAIL_INGEST=true` → 이벤트 발생 → 500 응답이 반복될 때 **재시도 도착 시각을 로그로 기록** — 공식 문서의 10·30·120·300·900·…초와 맞는지. 이후 `false` 로 재기동 → 다음 재시도에 정상 적재되는지.
 
 ### 보류 — 지금 하지 않는다
 
