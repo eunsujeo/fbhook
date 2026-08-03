@@ -49,6 +49,13 @@ spec:
                 name: bank-webhook
                 port:
                   number: 80
+          - path: /fb
+            pathType: Prefix
+            backend:
+              service:
+                name: bank-webhook
+                port:
+                  number: 80
     # 사내망 접근용 — 사무실 프록시가 *.a3o18.cloud 를 차단(503 접근 차단 안내)해서 pg166.io 경유로 점검한다
     - host: bank-webhook.pg166.io
       http:
@@ -68,6 +75,13 @@ spec:
                 port:
                   number: 80
           - path: /inbox
+            pathType: Prefix
+            backend:
+              service:
+                name: bank-webhook
+                port:
+                  number: 80
+          - path: /fb
             pathType: Prefix
             backend:
               service:

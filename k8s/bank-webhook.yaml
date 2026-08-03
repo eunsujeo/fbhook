@@ -62,6 +62,18 @@ spec:
                 -Dhttps.proxyHost=$(HTTPS_PROXY_HOST)
                 -Dhttps.proxyPort=$(HTTPS_PROXY_PORT)
                 -Dhttp.nonProxyHosts=*.svc.cluster.local|localhost|127.0.0.1|169.254.169.254
+            # 벤더 API 호출(점검용 /fb/*) — API user 자격. bank-fireblocks-keys secret 재사용
+            - name: FIREBLOCKS_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: bank-fireblocks-keys
+                  key: FIREBLOCKS_API_KEY
+            - name: FIREBLOCKS_SECRET_KEY_PATH
+              value: /fb-keys/fireblocks-secret.key
+          volumeMounts:
+            - name: fb-keys
+              mountPath: /fb-keys
+              readOnly: true
             - name: SKIP_SIGNATURE_VERIFY
               value: "false"
             # 벤더 재시도 관찰(시나리오 3) 때만 "true" 로 바꿔 재배포
@@ -86,6 +98,13 @@ spec:
               port: 8080
             initialDelaySeconds: 5
             periodSeconds: 5
+      volumes:
+        - name: fb-keys
+          secret:
+            secretName: bank-fireblocks-keys
+            items:
+              - key: fireblocks-secret.key
+                path: fireblocks-secret.key
 ---
 apiVersion: v1
 kind: Service

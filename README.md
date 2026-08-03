@@ -46,6 +46,7 @@ curl -s https://bank-webhook.a3o18.cloud/inbox/<notiId>   # payload 원본
 | `GET /inbox?limit=20` | 인박스 최근 수신분 JSON (noti_id · eventType · txId · 수신일시 · 처리여부). `&full=true` 면 각 행에 payload 원본 포함 |
 | `GET /inbox/{notiId}` | 해당 알림의 payload 원본 JSON — v2 실물 구조 확인용. 없으면 404 |
 | `GET /health` | ok |
+| `GET /fb/transactions` | 벤더 tx 이력 프록시 (점검용) — 쿼리를 `GET /v1/transactions` 에 그대로 통과 (limit·after·before·status …). API user 자격 없으면 503 |
 
 ## 환경 변수
 

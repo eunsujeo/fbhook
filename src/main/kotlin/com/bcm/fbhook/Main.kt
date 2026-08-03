@@ -5,6 +5,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.call
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
+import io.ktor.server.request.queryString
 import io.ktor.server.request.receive
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
@@ -111,6 +112,20 @@ fun main() {
                     }
                 }
                 call.respondText(out.toString(), ContentType.Application.Json)
+            }
+
+            // 벤더 tx 이력 조회 프록시 (점검용) — GET /v1/transactions 를 그대로 중계.
+            // 쿼리는 벤더 파라미터 그대로 통과 (limit·after·before·status·orderBy …)
+            get("/fb/transactions") {
+                if (!FbApi.configured()) {
+                    call.respondText("Fireblocks API 자격 미설정 (FIREBLOCKS_API_KEY·FIREBLOCKS_SECRET_KEY_PATH)",
+                        status = HttpStatusCode.ServiceUnavailable)
+                    return@get
+                }
+                val qs = call.request.queryString()
+                val path = "/v1/transactions" + if (qs.isEmpty()) "" else "?$qs"
+                val (code, body) = withContext(Dispatchers.IO) { FbApi.get(path) }
+                call.respondText(body, ContentType.Application.Json, HttpStatusCode.fromValue(code))
             }
 
             // payload 원본 — v2 실물 구조 확인(이 PoC 의 핵심 산출물)용
