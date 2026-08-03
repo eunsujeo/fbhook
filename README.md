@@ -31,11 +31,11 @@ aws login                       # 세션 만료 시 재인증
 # endpoint: https://bank-webhook.a3o18.cloud/webhook ← Fireblocks 콘솔 웹훅 v2 에 등록
 ```
 
-공개 경로는 `/webhook`·`/health` 뿐. `/inbox` 는 port-forward 로 본다:
+공개 경로는 `/webhook`·`/health`·`/inbox` — `/inbox` 도 열어둔다 (ALB 앞단 IP 제어 전제):
 
 ```bash
-kubectl port-forward svc/bank-webhook -n poc 8080:80
-curl -s localhost:8080/inbox
+curl -s https://bank-webhook.a3o18.cloud/inbox
+curl -s https://bank-webhook.a3o18.cloud/inbox/<notiId>   # payload 원본
 ```
 
 ## 엔드포인트

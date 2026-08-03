@@ -45,7 +45,7 @@
 
 ### 3. payload 실물 확인 ★ 이 PoC 의 핵심 산출물
 
-- [ ] `GET /inbox`(목록 JSON)·`GET /inbox/{notiId}`(payload 원본 JSON)로 v2 알림의 실물 구조 확인 (공개 안 함 — `kubectl port-forward svc/bank-webhook -n poc 8080:80` 후 localhost:8080):
+- [ ] `GET /inbox`(목록 JSON)·`GET /inbox/{notiId}`(payload 원본 JSON)로 v2 알림의 실물 구조 확인 (ingress 에 공개 — ALB 앞단 IP 제어 전제, `https://bank-webhook.a3o18.cloud/inbox`):
   - 알림 id 의 실제 키 이름 (지금 가정: `id`)
   - eventType 의 실제 키 이름·값 형식 (지금 가정: `eventType`)
   - tx 객체 위치·필드 (지금 가정: `data.id`, `data.status` — status·subStatus·numOfConfirmations·source·destination 이 설계 가정과 맞는지)

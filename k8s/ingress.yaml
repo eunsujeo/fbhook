@@ -1,5 +1,5 @@
-# 공개 ingress — Fireblocks 가 push 할 경로만 연다 (/webhook · ALB 헬스체크용 /health).
-# /inbox 는 공개하지 않는다 — kubectl port-forward svc/bank-webhook -n poc 8080:80 으로 본다.
+# 공개 ingress — /webhook(Fireblocks push) · /health(ALB 헬스체크) · /inbox(점검 조회).
+# /inbox 를 열어도 되는 근거: ALB 앞단에서 IP 제어가 되어 있다.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -35,6 +35,13 @@ spec:
                   number: 80
           - path: /health
             pathType: Exact
+            backend:
+              service:
+                name: bank-webhook
+                port:
+                  number: 80
+          - path: /inbox
+            pathType: Prefix
             backend:
               service:
                 name: bank-webhook
