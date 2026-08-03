@@ -35,7 +35,7 @@
 ### 1. EKS 배포 + 웹훅 등록
 
 - [ ] `./k8s/deploy.sh` — ECR 빌드·푸시 → kubectl apply → rollout. 끝나면 `curl https://bank-webhook.a3o18.cloud/health` 로 확인 (ALB 그룹에 룰 반영까지 1~2분).
-- [ ] **Fireblocks 웹훅 소스 IP 허용 신청** ★ 등록 전 필수 — 공개 ALB(stf-dev-eks-public)의 SG 443 은 prefix list(사내 IP·신청 대역)로만 열려 있어서, 벤더 IP 를 추가하지 않으면 웹훅이 SG 에서 막힌다. Fireblocks 문서의 웹훅 egress IP 목록을 확인해 기존 절차(agit 신청 — SG 규칙 Description 의 링크 참조)로 추가한다.
+- [x] **Fireblocks 웹훅 소스 IP 허용 신청** — 완료 (선행 작업으로 처리됨). 공개 ALB(stf-dev-eks-public)의 SG 443 은 prefix list 로만 열려 있어 벤더 IP 허용이 필요했던 것. 만약 웹훅 등록 후 이벤트가 전혀 안 들어오면 이 허용 대역과 Fireblocks egress IP 목록을 재대조한다.
 - [ ] Fireblocks 콘솔(웹훅 v2)에서 `https://bank-webhook.a3o18.cloud/webhook` 을 endpoint 로 등록. **구독은 설계와 동일하게 3종만**: `transaction.created` · `transaction.status.updated` · `transaction.approval_status.updated` (콘솔에서 Transactions 그룹을 펼쳐 3개만 체크 — 그룹 전체 체크 금지).
 
 ### 2. 실서명 검증 (README 시나리오 1)
