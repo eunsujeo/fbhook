@@ -67,8 +67,12 @@ object Signature {
         return jws.verify(RSASSAVerifier(rsaKey.toRSAPublicKey()))
     }
 
+    // egress 가 막혀 있으면 connect 가 무한 대기한다 — 타임아웃 없이는 벤더 재시도가
+    // 쌓일 때마다 스레드가 잠겨 /health 까지 굶어 죽는다 (liveness kill 크래시 루프)
+    private const val JWKS_TIMEOUT_MS = 3000
+
     private fun reloadJwks(): JWKSet {
-        val loaded = JWKSet.load(URI(jwksUrl!!).toURL())
+        val loaded = JWKSet.load(URI(jwksUrl!!).toURL(), JWKS_TIMEOUT_MS, JWKS_TIMEOUT_MS, 0)
         jwks = loaded
         log.info("JWKS 로드 — 키 {}개", loaded.keys.size)
         return loaded

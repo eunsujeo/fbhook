@@ -10,6 +10,8 @@ import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonArray
@@ -46,8 +48,9 @@ fun main() {
                 val body: ByteArray = call.receive()
 
                 // ① 서명 검증 — 실패면 거절 (200 을 주지 않는다)
+                // JWKS 조회가 블로킹 I/O 라 Netty 이벤트 루프에서 직접 돌리면 /health 까지 막힌다 — IO 로 뺀다
                 val sig = call.request.headers["Fireblocks-Webhook-Signature"]
-                when (val r = Signature.verify(sig, body)) {
+                when (val r = withContext(Dispatchers.IO) { Signature.verify(sig, body) }) {
                     is Signature.Result.Invalid -> {
                         log.warn("서명 검증 실패 — {}", r.reason)
                         call.respondText("invalid signature", status = HttpStatusCode.Unauthorized)
