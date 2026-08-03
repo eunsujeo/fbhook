@@ -9,7 +9,8 @@ metadata:
     # fireblocks-learning 의 public ingress 와 같은 ALB 그룹·인증서를 공유
     alb.ingress.kubernetes.io/target-type: ip
     alb.ingress.kubernetes.io/group.name: stf-dev-public-v2
-    alb.ingress.kubernetes.io/group.order: '1010'
+    # group.order 는 컨트롤러 허용 범위 [-1000, 1000] 안이어야 한다 — 1010 은 그룹 전체 reconcile 을 막았다
+    alb.ingress.kubernetes.io/group.order: '1000'
     alb.ingress.kubernetes.io/target-group-attributes: deregistration_delay.timeout_seconds=30
     alb.ingress.kubernetes.io/scheme: internet-facing
     alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:ap-northeast-2:738095763664:certificate/ad02a07d-77c0-4ba2-8cad-d2d2a20070b0
