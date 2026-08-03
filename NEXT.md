@@ -65,11 +65,11 @@
 
 ### 5. 결과 기록 (매 항목 공통)
 
-- [ ] 관찰 결과를 이 문서 아래 "관찰 기록" 표에 append.
-- [ ] **설계 가정과 다른 사실이 나오면** waas-wiki(`~/Workspace/waas-wiki`) 정정이 후속 작업이다 — 대상 문서:
-  - `blockchain-manager/docs/BC/설계/99-detection-detail.md` (수신·복구 3겹·재시도 간격)
-  - `blockchain-manager/docs/BC/설계/03-bcm-db.md` (`bcm_whk_l` 컬럼 — payload 실물 기준)
-  - `blockchain-manager/docs/BC/Fireblocks QnA/01-qna.md` (공식 문서로 확인한 사실 절 — 실측으로 확정된 것 추가)
+- [x] 관찰 결과를 이 문서 아래 "관찰 기록" 표에 append — 전 시나리오 완료.
+- [x] **waas-wiki 정정 완료** (2026-08-03, 커밋 c49d70d) + 결과보고서 `설계/97-webhook-poc-result.md` (6c9b8ee):
+  - `99-detection-detail.md` — 재시도 간격 실측(분 단위 배증·분 tick), JWKS 조회 타임아웃·스레드 분리 요건, resend total 집계 노트
+  - `03-bcm-db.md` — payload_hash 는 수신 시점 와이어 바이트로, payload 는 의미 수준 원본
+  - `01-qna.md` — "PoC 실측으로 확정한 사실 (2026-08)" 절 신설 (4문답)
 
 ## 관찰 기록
 
