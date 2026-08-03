@@ -70,15 +70,15 @@ spec:
                   key: FIREBLOCKS_API_KEY
             - name: FIREBLOCKS_SECRET_KEY_PATH
               value: /fb-keys/fireblocks-secret.key
-          volumeMounts:
-            - name: fb-keys
-              mountPath: /fb-keys
-              readOnly: true
             - name: SKIP_SIGNATURE_VERIFY
               value: "false"
             # 벤더 재시도 관찰(시나리오 3) 때만 "true" 로 바꿔 재배포
             - name: FAIL_INGEST
               value: "false"
+          volumeMounts:
+            - name: fb-keys
+              mountPath: /fb-keys
+              readOnly: true
           resources:
             requests:
               cpu: 100m
