@@ -3,6 +3,8 @@ build/
 *.db
 *.db-*
 .env
+.spender.json
+scripts/approve-pull/.spender.json
 logs/
 .DS_Store
 .kotlin/

@@ -75,6 +75,9 @@
 
 | 일자 | 항목 | 관찰 | 설계 가정과 일치? |
 |---|---|---|---|
+| 2026-08-10 | ★ 외부발 인출 실측 (approve + 제3자 `transferFrom`) — 일회성 스크립트 `scripts/approve-pull/` | 이더리움 Sepolia · KBKRW · vault 82(owner) → EOA spender. EOA 가 `transferFrom(vault82, vault12, 100)` 직접 호출. **빠지는 vault(82)는 거래 레코드·웹훅 없음 · 잔액만 1000→900.** 생긴 것은 받는 vault(12) 입금 1건(`operation=TRANSFER`·COMPLETED)이고 웹훅도 그것만(`created`→`status.updated`). 그 레코드의 `source` 는 같은 워크스페이스 주소인데도 `{type:UNKNOWN, name:External}`, 단 **`sourceAddress` 는 채워짐**. `networkRecords` 는 비어 있음(단건) | **다름** — 설계는 "기록·웹훅이 안 나오면 배치 전체가 닫힌다"고 봤는데 실제는 중간. 옴니버스 입금 기준 총액 대사는 되고, **원천 vault 귀속은 주소→vault 매핑으로 우리가 복원**해야 함. waas-wiki 98(5·8·9·10절)·06·01-qna 정정 완료 |
+| 2026-08-10 | ★ 배치 실측 (BatchSweeper 컨트랙트 · 2 leg) — `scripts/approve-pull/06~08` | owner 82·83 이 sweeper(`0xF95AFc89…`)를 승인하고 **operator vault 84 가 `batchSweep` 을 CONTRACT_CALL 로 1건 제출**. 그 거래에 `networkRecords` **7개** — 원천 vault 가 `source={id:"82"/"83", type:VAULT_ACCOUNT}` 로 **귀속되고 `netAmount`(200·150)도 나옴**. leg 당 3개(입금 관점 External→vault12 · 출금 관점 vault→옴니버스 주소 · netAmount 0 인 sweeper 호출) + gas 1개. `transaction.network_records.processing_completed` 수신. 잔액 82:500→300 · 83:400→250 · 옴니버스 +350. **원천 vault·옴니버스의 최상위 거래는 생기지 않음** | **앞 행을 뒤집음** — 귀속 여부는 "누가 온체인 거래를 제출했는가" 로 갈린다. 외부 EOA 제출은 무기록, 우리 vault 제출은 귀속됨. 배치 sweep 은 감지·대사 성립. 단 network records 를 펼쳐 0 금액·관점 중복을 걸러야 하고 `network_records.processing_completed` 구독이 필수가 된다. waas-wiki 98 8절·9·10절, 06, 01-qna 재정정 완료 |
+| 2026-08-10 | ★ approve 제출 경로 실측 | `operation: APPROVE` 직접 제출은 **400 `{"code":1401}`**(body 두 형태 모두). `CONTRACT_CALL` + approve calldata 는 200 → COMPLETED, 온체인 allowance 반영. 그런데 **조회하면 그 거래의 `operation` 이 `APPROVE`** | **다름** — 스키마 enum 에 `APPROVE` 가 있어 제출 경로로 쓸 수 있다고 본 것이 틀렸다. 제출은 CONTRACT_CALL, `APPROVE` 는 벤더가 calldata 를 보고 붙이는 분류 라벨. waas-wiki 98 5절·01-qna 정정 완료 |
 | 2026-08-03 | 로컬 스모크 (모의) | 3단계·중복 방어·워커 집기 정상 | 해당 없음 (벤더 미연동) |
 | 2026-08-03 | 로컬 스모크 재확인 (bank-webhook 개명 후) | ①INSERTED→200 ②중복 DUPLICATE→200·인박스 1행 ③id 없는 payload 는 해시 fallback 으로 적재 ④⑤서명 없음·위조 서명 401·미적재 (JWKS 실URL) ⑥FAIL_INGEST=true 500·미적재. 워커 3초 내 prcs_yn=Y | 해당 없음 (벤더 미연동) |
 | 2026-08-04 | ★ tx 대사 예행 (일회성 스크립트 — 앱 범위 밖 유지) | `/fb/transactions`(after=createdAt 필터)와 인박스를 대조 — 벤더 6건 중 **유실 2건 검출**: ①`f3339e5d` 웹훅 200 까지 준 뒤 저장소 전환으로 소실(벤더는 성공으로 알아 재시도·resend 불가 — **대사만 잡는 유형**) ②`3b78b335` 크래시 루프 시기 건. 나머지 4건은 상태까지 일치 | **일치** — 복구 3겹의 3층(대사) 원리 실증. 대조 쿼리 패턴(after 명시·orderBy 미지정)도 QnA 확답대로 동작 |
@@ -91,3 +94,5 @@
 ## 하지 않는 것 (범위 밖 — CLAUDE.md 참조)
 
 분류·귀속, `bcm_tx_l` 전이 비교, outbox·relay 발행, tx 대사, 배치 sweep. 이 PoC 는 "웹훅이 우리 문 앞까지 오는 경로" 검증까지만 — 여기에 기능을 덧붙이지 않는다.
+
+`scripts/approve-pull/` 은 예외가 아니라 같은 규칙을 따른다 — tx 대사 예행과 마찬가지로 **앱 밖의 일회성 실측 스크립트**이고, 수신기는 관찰 지점으로만 썼다. `src/` 에는 손대지 않았다. 배치 sweep 자체는 여전히 범위 밖이다.
