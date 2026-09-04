@@ -1,0 +1,61 @@
+{
+  "id": "faf5338f-fb84-4554-a512-7dc38a2884de",
+  "createdAt": 1788497956719,
+  "lastUpdated": 1788497977368,
+  "assetId": "KBKRW_ETH_TEST5_6KCC",
+  "source": {
+    "id": "",
+    "type": "UNKNOWN",
+    "name": "External",
+    "subType": ""
+  },
+  "destination": {
+    "id": "83",
+    "type": "VAULT_ACCOUNT",
+    "name": "approve-pull-owner2",
+    "subType": ""
+  },
+  "amount": 10,
+  "fee": 0.000085426680059952,
+  "networkFee": 0.000085426680059952,
+  "netAmount": 10,
+  "sourceAddress": "0x429CdEa1DC75bBDa4e006675Abe5F773E299Dddb",
+  "destinationAddress": "0xB6Df2ad4d9FB89529874636276AF2E367cf091D2",
+  "destinationAddressDescription": "",
+  "destinationTag": "",
+  "status": "COMPLETED",
+  "txHash": "0x3ec4ca76f4868f9c7900ab042a5af1c8c49a5bc613132f856cfc1f73746ea7ae",
+  "subStatus": "CONFIRMED",
+  "signedBy": [],
+  "createdBy": "",
+  "rejectedBy": "",
+  "amountUSD": null,
+  "addressType": "",
+  "note": "",
+  "exchangeTxId": "",
+  "requestedAmount": 10,
+  "feeCurrency": "ETH_TEST5",
+  "operation": "TRANSFER",
+  "numOfConfirmations": 3,
+  "amountInfo": {
+    "amount": "10",
+    "requestedAmount": "10",
+    "netAmount": "10"
+  },
+  "feeInfo": {
+    "networkFee": "0.000085426680059952",
+    "gasPrice": "1.950870768"
+  },
+  "destinations": [],
+  "blockInfo": {
+    "blockHeight": "11631311",
+    "blockHash": "0x9f538dede3caefadb9d1a9c7af89c4e0036ad85c16bcfcb9cd736129e8b3c4f6"
+  },
+  "signedMessages": [],
+  "index": 0,
+  "assetType": "ERC20",
+  "blockchainIndex": "51",
+  "blockchainInfo": {
+    "evmTransferType": "TOKEN"
+  }
+}

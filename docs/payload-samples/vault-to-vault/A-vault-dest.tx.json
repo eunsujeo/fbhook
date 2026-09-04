@@ -1,0 +1,66 @@
+{
+  "id": "7199bafd-2e33-46cb-9743-03029db1673a",
+  "createdAt": 1788497864239,
+  "lastUpdated": 1788497911361,
+  "assetId": "KBKRW_ETH_TEST5_6KCC",
+  "source": {
+    "id": "82",
+    "type": "VAULT_ACCOUNT",
+    "name": "approve-pull-owner",
+    "subType": ""
+  },
+  "destination": {
+    "id": "83",
+    "type": "VAULT_ACCOUNT",
+    "name": "approve-pull-owner2",
+    "subType": ""
+  },
+  "amount": 10,
+  "fee": 0.000086268278673075,
+  "networkFee": 0.000086268278673075,
+  "netAmount": 10,
+  "sourceAddress": "0x429CdEa1DC75bBDa4e006675Abe5F773E299Dddb",
+  "destinationAddress": "0xB6Df2ad4d9FB89529874636276AF2E367cf091D2",
+  "destinationAddressDescription": "",
+  "destinationTag": "",
+  "status": "COMPLETED",
+  "txHash": "0xd2d49feccf2fb9951a37aef31f87efae362f168df29d693cfcd20ec2f6f7a1fe",
+  "subStatus": "CONFIRMED",
+  "signedBy": [
+    "82ed7852-5ade-4bce-9905-4f5088fb5ac7"
+  ],
+  "createdBy": "a040583c-465a-453f-8b02-bef2f3e97c48",
+  "rejectedBy": "",
+  "amountUSD": null,
+  "addressType": "",
+  "note": "v2v PoC A",
+  "exchangeTxId": "",
+  "requestedAmount": 10,
+  "feeCurrency": "ETH_TEST5",
+  "operation": "TRANSFER",
+  "numOfConfirmations": 3,
+  "amountInfo": {
+    "amount": "10",
+    "requestedAmount": "10",
+    "netAmount": "10"
+  },
+  "feeInfo": {
+    "networkFee": "0.000086268278673075",
+    "gasPrice": "1.9700901749999997",
+    "feeUSD": "0.2164403640648468302975322204975"
+  },
+  "destinations": [],
+  "externalTxId": "v2v-A-202609040457",
+  "blockInfo": {
+    "blockHeight": "11631307",
+    "blockHash": "0x8c5c3c5d1d010b3a16bfd0c74b60a093877acb8106d67d1a98cde2f7df56e921"
+  },
+  "signedMessages": [],
+  "index": 0,
+  "assetType": "ERC20",
+  "blockchainIndex": "5",
+  "nonce": "3",
+  "blockchainInfo": {
+    "evmTransferType": "TOKEN"
+  }
+}
